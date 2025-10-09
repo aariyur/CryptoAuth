@@ -1,0 +1,15 @@
+{
+  "name": "NemotronAuth",
+  "id": "nemotronauth",
+  "version": "0.1.0",
+  "description": "Consent-based familiarity signal for Vercel apps using Nemotron embeddings.",
+  "config": {
+    "env": [
+      "NEMOTRON_URL",
+      "NEMOTRON_API_KEY",
+      "TENANT_SALT",
+      "KV_REST_API_URL",
+      "KV_REST_API_TOKEN"
+    ]
+  }
+}
