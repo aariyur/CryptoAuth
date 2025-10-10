@@ -128,3 +128,7 @@ public
 
 # Turborepo
 .turbo
+
+# Local data storage (user fingerprints and records)
+/data/
+data/

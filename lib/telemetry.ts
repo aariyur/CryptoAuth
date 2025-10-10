@@ -36,5 +36,5 @@ async function canvasToArrayBuffer(canvas: HTMLCanvasElement) {
 async function digestHex(data: ArrayBuffer | Uint8Array) {
   const buf = data instanceof Uint8Array ? data : new Uint8Array(data);
   const hash = await crypto.subtle.digest("SHA-256", buf);
-  return [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, "0")).join("");
+  return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, "0")).join("");
 }
