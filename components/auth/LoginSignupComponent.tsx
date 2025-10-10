@@ -3,6 +3,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import ConsentModal from "@/components/ui/ConsentModal";
+import AnomalyExplanationModal from "@/components/ui/AnomalyExplanationModal";
 import KeystrokeInput from "./KeystrokeInput";
 import { FingerprintCollector } from "@/lib/fingerprint";
 
@@ -21,6 +22,7 @@ export default function LoginSignupComponent({ initialMode = "login" }: LoginSig
   const [score, setScore] = useState<number | null>(null);
   const [anomalyData, setAnomalyData] = useState<any>(null);
   const [redirecting, setRedirecting] = useState(false);
+  const [showExplanationModal, setShowExplanationModal] = useState(false);
 
   // Create fingerprint collector instance
   const fingerprintCollector = useMemo(() => new FingerprintCollector(), []);
@@ -95,6 +97,11 @@ export default function LoginSignupComponent({ initialMode = "login" }: LoginSig
         // Store anomaly data if present
         if (json.anomaly_detection) {
           setAnomalyData(json.anomaly_detection);
+
+          // Show explanation modal for medium, high, or critical anomalies
+          if (["medium", "high", "critical"].includes(json.anomaly_detection.severity)) {
+            setShowExplanationModal(true);
+          }
         }
 
         // Show success message
@@ -153,6 +160,16 @@ export default function LoginSignupComponent({ initialMode = "login" }: LoginSig
           alert("Consent required to enable familiarity signal. You can continue with standard MFA.");
         }}
       />
+
+      {/* AI-Generated Anomaly Explanation Modal */}
+      {anomalyData && score !== null && (
+        <AnomalyExplanationModal
+          open={showExplanationModal}
+          anomalyData={anomalyData}
+          score={score}
+          onClose={() => setShowExplanationModal(false)}
+        />
+      )}
 
       <div className="w-full max-w-sm mx-auto">
         <div className="mb-8 text-center">
@@ -253,14 +270,16 @@ export default function LoginSignupComponent({ initialMode = "login" }: LoginSig
               <h3 className="text-sm font-semibold text-orange-900 dark:text-orange-100">
                 🔍 Anomaly Detection
               </h3>
-              <span className={`text-xs font-medium px-2 py-1 rounded ${
-                anomalyData.severity === "critical" ? "bg-red-200 dark:bg-red-900 text-red-900 dark:text-red-100" :
-                anomalyData.severity === "high" ? "bg-orange-200 dark:bg-orange-900 text-orange-900 dark:text-orange-100" :
-                anomalyData.severity === "medium" ? "bg-yellow-200 dark:bg-yellow-900 text-yellow-900 dark:text-yellow-100" :
-                "bg-blue-200 dark:bg-blue-900 text-blue-900 dark:text-blue-100"
-              }`}>
-                {anomalyData.severity.toUpperCase()}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className={`text-xs font-medium px-2 py-1 rounded ${
+                  anomalyData.severity === "critical" ? "bg-red-200 dark:bg-red-900 text-red-900 dark:text-red-100" :
+                  anomalyData.severity === "high" ? "bg-orange-200 dark:bg-orange-900 text-orange-900 dark:text-orange-100" :
+                  anomalyData.severity === "medium" ? "bg-yellow-200 dark:bg-yellow-900 text-yellow-900 dark:text-yellow-100" :
+                  "bg-blue-200 dark:bg-blue-900 text-blue-900 dark:text-blue-100"
+                }`}>
+                  {anomalyData.severity.toUpperCase()}
+                </span>
+              </div>
             </div>
 
             <div className="space-y-2 text-xs">
@@ -298,6 +317,17 @@ export default function LoginSignupComponent({ initialMode = "login" }: LoginSig
                 </details>
               )}
             </div>
+
+            {/* AI Explanation Button */}
+            <button
+              onClick={() => setShowExplanationModal(true)}
+              className="mt-3 w-full px-3 py-2 text-xs font-medium text-orange-900 dark:text-orange-100 bg-white/50 dark:bg-black/30 border border-orange-300 dark:border-orange-700 rounded-lg hover:bg-white/80 dark:hover:bg-black/50 transition-all duration-200 flex items-center justify-center gap-2"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>Why was this flagged? (AI Explanation)</span>
+            </button>
           </div>
         )}
 
