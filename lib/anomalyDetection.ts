@@ -2,11 +2,13 @@ import { FingerprintData } from "./fingerprint";
 
 export interface AnomalyFlags {
   keystrokeAnomaly: boolean;
+  mouseMovementAnomaly: boolean;
   deviceChange: boolean;
   severityLevel: "low" | "medium" | "high" | "critical";
   reasons: string[];
   details: {
     keystrokeDeviation?: number;
+    mouseMovementDeviation?: number;
     deviceChangeScore?: number;
     suspiciousPatterns?: string[];
   };
@@ -101,6 +103,242 @@ export function detectKeystrokeAnomaly(
     deviation: avgDeviation,
     reasons
   };
+}
+
+/**
+ * Detect mouse movement pattern anomalies between baseline and current fingerprints
+ */
+export function detectMouseMovementAnomaly(
+  baseline: FingerprintData,
+  current: FingerprintData
+): {
+  anomaly: boolean;
+  deviation: number;
+  reasons: string[];
+} {
+  const reasons: string[] = [];
+  let totalDeviation = 0;
+  let deviationCount = 0;
+
+  const baseMouse = baseline.behavioral.mouseMovements;
+  const currMouse = current.behavioral.mouseMovements;
+
+  // Check if there are enough mouse movements to compare
+  if (baseMouse.length < 3 || currMouse.length < 3) {
+    return { anomaly: false, deviation: 0, reasons: ["Insufficient mouse movement data"] };
+  }
+
+  // 1. Calculate average speed (distance/time) for baseline
+  const baseSpeed = calculateAverageMouseSpeed(baseMouse);
+  const currSpeed = calculateAverageMouseSpeed(currMouse);
+
+  if (baseSpeed > 0) {
+    const speedDeviation = Math.abs(baseSpeed - currSpeed) / baseSpeed;
+    totalDeviation += speedDeviation;
+    deviationCount++;
+
+    if (speedDeviation > 0.5) {
+      reasons.push(`Mouse speed changed by ${(speedDeviation * 100).toFixed(1)}%`);
+    }
+  }
+
+  // 2. Calculate average acceleration (change in speed) for baseline
+  const baseAcceleration = calculateAverageMouseAcceleration(baseMouse);
+  const currAcceleration = calculateAverageMouseAcceleration(currMouse);
+
+  if (baseAcceleration > 0) {
+    const accelDeviation = Math.abs(baseAcceleration - currAcceleration) / baseAcceleration;
+    totalDeviation += accelDeviation;
+    deviationCount++;
+
+    if (accelDeviation > 0.5) {
+      reasons.push(`Mouse acceleration changed by ${(accelDeviation * 100).toFixed(1)}%`);
+    }
+  }
+
+  // 3. Calculate movement smoothness (path straightness)
+  const baseSmoothness = calculateMouseSmoothness(baseMouse);
+  const currSmoothness = calculateMouseSmoothness(currMouse);
+
+  if (baseSmoothness > 0) {
+    const smoothnessDeviation = Math.abs(baseSmoothness - currSmoothness) / baseSmoothness;
+    totalDeviation += smoothnessDeviation;
+    deviationCount++;
+
+    if (smoothnessDeviation > 0.5) {
+      reasons.push(`Mouse movement smoothness changed by ${(smoothnessDeviation * 100).toFixed(1)}%`);
+    }
+  }
+
+  // 4. Calculate pause/dwell patterns (frequency of stationary periods)
+  const basePauseFrequency = calculateMousePauseFrequency(baseMouse);
+  const currPauseFrequency = calculateMousePauseFrequency(currMouse);
+
+  if (basePauseFrequency > 0) {
+    const pauseDeviation = Math.abs(basePauseFrequency - currPauseFrequency) / basePauseFrequency;
+    totalDeviation += pauseDeviation;
+    deviationCount++;
+
+    if (pauseDeviation > 0.5) {
+      reasons.push(`Mouse pause patterns changed by ${(pauseDeviation * 100).toFixed(1)}%`);
+    }
+  }
+
+  // 5. Calculate directional changes (how often direction changes)
+  const baseDirectionChanges = calculateDirectionChanges(baseMouse);
+  const currDirectionChanges = calculateDirectionChanges(currMouse);
+
+  if (baseDirectionChanges > 0) {
+    const directionDeviation = Math.abs(baseDirectionChanges - currDirectionChanges) / baseDirectionChanges;
+    totalDeviation += directionDeviation;
+    deviationCount++;
+
+    if (directionDeviation > 0.5) {
+      reasons.push(`Mouse direction changes by ${(directionDeviation * 100).toFixed(1)}%`);
+    }
+  }
+
+  // Calculate average deviation
+  const avgDeviation = deviationCount > 0 ? totalDeviation / deviationCount : 0;
+
+  // Anomaly if average deviation > 50%
+  const isAnomaly = avgDeviation > 0.50;
+
+  return {
+    anomaly: isAnomaly,
+    deviation: avgDeviation,
+    reasons
+  };
+}
+
+/**
+ * Calculate average mouse movement speed
+ */
+function calculateAverageMouseSpeed(movements: { x: number; y: number; timestamp: number }[]): number {
+  if (movements.length < 2) return 0;
+
+  let totalSpeed = 0;
+  let speedCount = 0;
+
+  for (let i = 1; i < movements.length; i++) {
+    const dx = movements[i].x - movements[i - 1].x;
+    const dy = movements[i].y - movements[i - 1].y;
+    const distance = Math.sqrt(dx * dx + dy * dy);
+    const time = movements[i].timestamp - movements[i - 1].timestamp;
+
+    if (time > 0) {
+      totalSpeed += distance / time;
+      speedCount++;
+    }
+  }
+
+  return speedCount > 0 ? totalSpeed / speedCount : 0;
+}
+
+/**
+ * Calculate average mouse acceleration
+ */
+function calculateAverageMouseAcceleration(movements: { x: number; y: number; timestamp: number }[]): number {
+  if (movements.length < 3) return 0;
+
+  let totalAcceleration = 0;
+  let accelCount = 0;
+
+  for (let i = 2; i < movements.length; i++) {
+    const dx1 = movements[i - 1].x - movements[i - 2].x;
+    const dy1 = movements[i - 1].y - movements[i - 2].y;
+    const time1 = movements[i - 1].timestamp - movements[i - 2].timestamp;
+    const speed1 = time1 > 0 ? Math.sqrt(dx1 * dx1 + dy1 * dy1) / time1 : 0;
+
+    const dx2 = movements[i].x - movements[i - 1].x;
+    const dy2 = movements[i].y - movements[i - 1].y;
+    const time2 = movements[i].timestamp - movements[i - 1].timestamp;
+    const speed2 = time2 > 0 ? Math.sqrt(dx2 * dx2 + dy2 * dy2) / time2 : 0;
+
+    if (time2 > 0) {
+      totalAcceleration += Math.abs(speed2 - speed1) / time2;
+      accelCount++;
+    }
+  }
+
+  return accelCount > 0 ? totalAcceleration / accelCount : 0;
+}
+
+/**
+ * Calculate mouse movement smoothness (ratio of direct distance to path distance)
+ */
+function calculateMouseSmoothness(movements: { x: number; y: number; timestamp: number }[]): number {
+  if (movements.length < 2) return 0;
+
+  // Calculate total path distance
+  let pathDistance = 0;
+  for (let i = 1; i < movements.length; i++) {
+    const dx = movements[i].x - movements[i - 1].x;
+    const dy = movements[i].y - movements[i - 1].y;
+    pathDistance += Math.sqrt(dx * dx + dy * dy);
+  }
+
+  // Calculate direct distance from start to end
+  const startX = movements[0].x;
+  const startY = movements[0].y;
+  const endX = movements[movements.length - 1].x;
+  const endY = movements[movements.length - 1].y;
+  const directDistance = Math.sqrt((endX - startX) ** 2 + (endY - startY) ** 2);
+
+  // Smoothness is the ratio (higher is smoother/straighter)
+  return pathDistance > 0 ? directDistance / pathDistance : 0;
+}
+
+/**
+ * Calculate frequency of mouse pauses (stationary periods)
+ */
+function calculateMousePauseFrequency(movements: { x: number; y: number; timestamp: number }[]): number {
+  if (movements.length < 2) return 0;
+
+  let pauseCount = 0;
+  const pauseThreshold = 5; // pixels
+
+  for (let i = 1; i < movements.length; i++) {
+    const dx = movements[i].x - movements[i - 1].x;
+    const dy = movements[i].y - movements[i - 1].y;
+    const distance = Math.sqrt(dx * dx + dy * dy);
+
+    if (distance < pauseThreshold) {
+      pauseCount++;
+    }
+  }
+
+  return pauseCount / movements.length;
+}
+
+/**
+ * Calculate number of significant direction changes
+ */
+function calculateDirectionChanges(movements: { x: number; y: number; timestamp: number }[]): number {
+  if (movements.length < 3) return 0;
+
+  let directionChanges = 0;
+  const angleThreshold = 45; // degrees
+
+  for (let i = 2; i < movements.length; i++) {
+    const dx1 = movements[i - 1].x - movements[i - 2].x;
+    const dy1 = movements[i - 1].y - movements[i - 2].y;
+    const angle1 = Math.atan2(dy1, dx1);
+
+    const dx2 = movements[i].x - movements[i - 1].x;
+    const dy2 = movements[i].y - movements[i - 1].y;
+    const angle2 = Math.atan2(dy2, dx2);
+
+    // Calculate angle difference
+    let angleDiff = Math.abs(angle2 - angle1) * (180 / Math.PI);
+    if (angleDiff > 180) angleDiff = 360 - angleDiff;
+
+    if (angleDiff > angleThreshold) {
+      directionChanges++;
+    }
+  }
+
+  return directionChanges / movements.length;
 }
 
 /**
@@ -225,13 +463,14 @@ export function detectDeviceChange(
 }
 
 /**
- * Main anomaly detection function that combines keystroke and device analysis
+ * Main anomaly detection function that combines keystroke, mouse movement, and device analysis
  */
 export function detectAnomalies(
   baseline: FingerprintData,
   current: FingerprintData
 ): AnomalyFlags {
   const keystrokeAnalysis = detectKeystrokeAnomaly(baseline, current);
+  const mouseAnalysis = detectMouseMovementAnomaly(baseline, current);
   const deviceAnalysis = detectDeviceChange(baseline, current);
 
   const allReasons: string[] = [];
@@ -241,6 +480,10 @@ export function detectAnomalies(
     allReasons.push(...keystrokeAnalysis.reasons.map(r => `[Keystroke] ${r}`));
   }
 
+  if (mouseAnalysis.anomaly) {
+    allReasons.push(...mouseAnalysis.reasons.map(r => `[Mouse] ${r}`));
+  }
+
   if (deviceAnalysis.changed) {
     allReasons.push(...deviceAnalysis.reasons.map(r => `[Device] ${r}`));
   }
@@ -248,30 +491,33 @@ export function detectAnomalies(
   // Determine severity level
   let severityLevel: "low" | "medium" | "high" | "critical" = "low";
 
-  // Critical: Keystroke completely different (>70% deviation) OR major device changes (>60% score)
-  if (keystrokeAnalysis.deviation > 0.70 || deviceAnalysis.changeScore > 0.60) {
+  // Critical: Multiple high deviations OR keystroke/mouse completely different (>70% deviation) OR major device changes (>60% score)
+  if (keystrokeAnalysis.deviation > 0.70 || mouseAnalysis.deviation > 0.70 || deviceAnalysis.changeScore > 0.60) {
     severityLevel = "critical";
   }
-  // High: Keystroke very different (>50%) AND device changed (>20%)
-  else if (keystrokeAnalysis.deviation > 0.50 && deviceAnalysis.changeScore > 0.20) {
+  // High: Multiple anomalies detected OR keystroke/mouse very different (>50%) AND device changed (>20%)
+  else if ((keystrokeAnalysis.anomaly && mouseAnalysis.anomaly) ||
+           ((keystrokeAnalysis.deviation > 0.50 || mouseAnalysis.deviation > 0.50) && deviceAnalysis.changeScore > 0.20)) {
     severityLevel = "high";
   }
-  // Medium: Keystroke anomaly OR device change alone
-  else if (keystrokeAnalysis.anomaly || deviceAnalysis.changed) {
+  // Medium: Any single anomaly detected
+  else if (keystrokeAnalysis.anomaly || mouseAnalysis.anomaly || deviceAnalysis.changed) {
     severityLevel = "medium";
   }
   // Low: Slight deviations but within acceptable range
-  else if (keystrokeAnalysis.deviation > 0.20 || deviceAnalysis.changeScore > 0.10) {
+  else if (keystrokeAnalysis.deviation > 0.20 || mouseAnalysis.deviation > 0.20 || deviceAnalysis.changeScore > 0.10) {
     severityLevel = "low";
   }
 
   return {
     keystrokeAnomaly: keystrokeAnalysis.anomaly,
+    mouseMovementAnomaly: mouseAnalysis.anomaly,
     deviceChange: deviceAnalysis.changed,
     severityLevel,
     reasons: allReasons,
     details: {
       keystrokeDeviation: keystrokeAnalysis.deviation,
+      mouseMovementDeviation: mouseAnalysis.deviation,
       deviceChangeScore: deviceAnalysis.changeScore,
       suspiciousPatterns: allReasons.length > 3 ? ["Multiple anomalies detected"] : undefined
     }
@@ -298,10 +544,15 @@ export function generateAnomalyReport(flags: AnomalyFlags): string {
   lines.push(`=== ANOMALY DETECTION REPORT ===`);
   lines.push(`Severity: ${flags.severityLevel.toUpperCase()}`);
   lines.push(`Keystroke Anomaly: ${flags.keystrokeAnomaly ? "YES" : "NO"}`);
+  lines.push(`Mouse Movement Anomaly: ${flags.mouseMovementAnomaly ? "YES" : "NO"}`);
   lines.push(`Device Change: ${flags.deviceChange ? "YES" : "NO"}`);
 
   if (flags.details.keystrokeDeviation !== undefined) {
     lines.push(`Keystroke Deviation: ${(flags.details.keystrokeDeviation * 100).toFixed(1)}%`);
+  }
+
+  if (flags.details.mouseMovementDeviation !== undefined) {
+    lines.push(`Mouse Movement Deviation: ${(flags.details.mouseMovementDeviation * 100).toFixed(1)}%`);
   }
 
   if (flags.details.deviceChangeScore !== undefined) {

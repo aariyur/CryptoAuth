@@ -123,6 +123,7 @@ export async function POST(req: NextRequest) {
       verification_score: similarity,
       anomaly_flags: anomalyFlags ? {
         keystrokeAnomaly: anomalyFlags.keystrokeAnomaly,
+        mouseMovementAnomaly: anomalyFlags.mouseMovementAnomaly,
         deviceChange: anomalyFlags.deviceChange,
         severityLevel: anomalyFlags.severityLevel,
         reasons: anomalyFlags.reasons
@@ -139,6 +140,7 @@ export async function POST(req: NextRequest) {
         similarity_percent: (similarity * 100).toFixed(2),
         anomaly_detection: anomalyFlags ? {
           keystroke_anomaly: anomalyFlags.keystrokeAnomaly,
+          mouse_movement_anomaly: anomalyFlags.mouseMovementAnomaly,
           device_change: anomalyFlags.deviceChange,
           severity: anomalyFlags.severityLevel,
           flags: anomalyFlags.reasons
