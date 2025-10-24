@@ -30,6 +30,7 @@ export interface FingerprintRecord {
   verification_score?: number;
   anomaly_flags?: {
     keystrokeAnomaly: boolean;
+    mouseMovementAnomaly: boolean;
     deviceChange: boolean;
     severityLevel: string;
     reasons: string[];
